@@ -1,0 +1,27 @@
+groups:
+  - name: golden-signals
+    rules:
+      - alert: HighErrorRate
+        expr: rate(http_requests_total{status=~"5.."}[5m]) / rate(http_requests_total[5m]) > 0.05
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: High 5xx error rate detected
+          description: Service is returning more than 5 percent 5xx responses for 10 minutes.
+
+      - alert: HighLatencyP95
+        expr: histogram_quantile(0.95, rate(http_request_duration_seconds_bucket[5m])) > 1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: High p95 latency detected
+
+      - alert: TelemetryIngestionDrop
+        expr: increase(otelcol_exporter_send_failed_spans[5m]) > 0 or increase(otelcol_exporter_send_failed_metric_points[5m]) > 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: OpenTelemetry exporter send failures detected

@@ -1,0 +1,84 @@
+# OpenTelemetry Collector Gateway Configuration
+# Version target: otel/opentelemetry-collector-contrib v0.95+
+# Purpose: central gateway collector for logs, metrics, and traces.
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+  prometheus:
+    config:
+      scrape_configs:
+        - job_name: kubernetes-pods
+          scrape_interval: 30s
+          kubernetes_sd_configs:
+            - role: pod
+          relabel_configs:
+            - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape]
+              action: keep
+              regex: true
+            - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_path]
+              action: replace
+              target_label: __metrics_path__
+              regex: (.+)
+            - source_labels: [__address__, __meta_kubernetes_pod_annotation_prometheus_io_port]
+              action: replace
+              regex: ([^:]+)(?::\d+)?;(\d+)
+              replacement: $1:$2
+              target_label: __address__
+
+processors:
+  memory_limiter:
+    check_interval: 5s
+    limit_mib: 1024
+    spike_limit_mib: 256
+  batch:
+    timeout: 10s
+    send_batch_size: 8192
+  resource:
+    attributes:
+      - key: environment
+        value: pilot
+        action: upsert
+      - key: migration.owner
+        value: observability-team
+        action: upsert
+  attributes/drop_high_cardinality:
+    actions:
+      - key: user_id
+        action: delete
+      - key: session_id
+        action: delete
+      - key: request_id
+        action: delete
+
+exporters:
+  prometheusremotewrite:
+    endpoint: http://prometheus:9090/api/v1/write
+  otlp/tempo:
+    endpoint: tempo:4317
+    tls:
+      insecure: true
+  loki:
+    endpoint: http://loki:3100/loki/api/v1/push
+  logging:
+    verbosity: basic
+
+service:
+  pipelines:
+    metrics:
+      receivers: [otlp, prometheus]
+      processors: [memory_limiter, resource, batch]
+      exporters: [prometheusremotewrite, logging]
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, resource, batch]
+      exporters: [otlp/tempo, logging]
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, resource, attributes/drop_high_cardinality, batch]
+      exporters: [loki, logging]

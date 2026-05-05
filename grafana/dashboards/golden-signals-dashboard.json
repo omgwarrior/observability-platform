@@ -1,0 +1,11 @@
+{
+  "title": "Golden Signals - Pilot Observability Migration",
+  "schemaVersion": 39,
+  "version": 1,
+  "panels": [
+    {"type": "timeseries", "title": "Request Rate", "targets": [{"expr": "sum(rate(http_requests_total[5m])) by (service)"}], "gridPos": {"x":0,"y":0,"w":12,"h":8}},
+    {"type": "timeseries", "title": "Error Rate", "targets": [{"expr": "sum(rate(http_requests_total{status=~\"5..\"}[5m])) by (service)"}], "gridPos": {"x":12,"y":0,"w":12,"h":8}},
+    {"type": "timeseries", "title": "P95 Latency", "targets": [{"expr": "histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket[5m])) by (le, service))"}], "gridPos": {"x":0,"y":8,"w":12,"h":8}},
+    {"type": "timeseries", "title": "Collector Export Failures", "targets": [{"expr": "sum(rate(otelcol_exporter_send_failed_spans[5m])) + sum(rate(otelcol_exporter_send_failed_metric_points[5m]))"}], "gridPos": {"x":12,"y":8,"w":12,"h":8}}
+  ]
+}
